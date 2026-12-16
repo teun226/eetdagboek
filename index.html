@@ -160,6 +160,7 @@ details.mic .form{margin-top:4px}
 .scan .aim{position:absolute;left:12%;right:12%;top:30%;bottom:30%;border:3px solid #fff;border-radius:10px;box-shadow:0 0 0 999px #0006}
 .scan .aim::after{content:"";position:absolute;left:6px;right:6px;top:50%;height:2px;background:#e2482c}
 .res li.sep{list-style:none;font-weight:700;padding:14px 0 4px;border-top:2px solid var(--line);margin-top:6px}
+.res button.pgb{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px;margin:4px 0 6px;align-items:center}
 .res li.sepn{list-style:none;padding:6px 0}
 .wcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 @media(min-width:560px){.wcards{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -449,7 +450,8 @@ body.hasbar .toast{bottom:calc(130px + env(safe-area-inset-bottom,0px))}
    <div class="row"><label class="btn" for="nevoFile" style="display:inline-flex;align-items:center">Nieuwere NEVO-versie importeren</label><input type="file" id="nevoFile" accept=".csv,.txt,.xlsx,.xls" hidden></div>
    <div class="prog" id="prog"><i></i></div>
    <p class="note">Gebaseerd op gegevens uit NEVO-online versie 2025/9.0, RIVM, Bilthoven en andere gegevensbronnen (eigen producten, richtwaarden en Open Food Facts). De NEVO-waarden zijn ongewijzigd overgenomen. Een nieuwere versie haal je gratis bij het <a href="https://www.rivm.nl/nederlands-voedingsstoffenbestand">RIVM</a> en kies je hier als .csv of .xlsx.</p>
-   <p class="note">App-versie 15</p>
+   <p class="note">Gerechten: naam en macro's komen van <a href="https://www.projectgezond.nl/recepten" target="_blank" rel="noopener">Project Gezond</a>, bijgewerkt op 16 december 2026. Deze app is niet van of verbonden aan Project Gezond; het recept zelf lees je op hun site.</p>
+   <p class="note">App-versie 16</p>
   </div>
  </section>
 </main>
@@ -525,7 +527,7 @@ function render(){
  $('mac').innerHTML=[['Koolhydraten','c','var(--carb)'],['Eiwit','p','var(--prot)'],['Vet','f','var(--fat)']].map(([n,x,col])=>`<div class="mrow"><span>${n}</span><div class="tr"><i style="width:${Math.min(100,t[x]/T[x]*100)}%;background:${col}"></i></div><em>${r0(t[x])} / ${r0(T[x])} g</em></div>`).join('');
  $('exbar').hidden=!exampleDay;
  $('meals').innerHTML=MEALS.map(([m,label])=>{const es=day.m[m];const mk=es.reduce((a,e)=>a+kOf(e),0);
-  return `<div class="meal"><div class="mh"><h2>${label}</h2><span class="k">${r0(mk)} kcal</span><button class="add" data-add="${m}" aria-label="${label} toevoegen">+</button></div>${es.length?`<ul class="items">${es.map(e=>`<li><button data-ed="${m}|${esc(e.id)}"><span class="n">${esc(e.f.n)}</span><span class="kc">${r0(kOf(e))} kcal</span><span class="q">${r0(e.g)} ${unit(e.f)}</span><span class="mm">K ${r1(e.f.c*e.g/100)} · E ${r1(e.f.p*e.g/100)} · V ${r1(e.f.f*e.g/100)}</span></button></li>`).join('')}</ul>`:plannedOf(m)?'':`<p class="empty">Nog niets ingevuld.</p>`}${plannedRow(m)}</div>`}).join('');
+  return `<div class="meal"><div class="mh"><h2>${label}</h2><span class="k">${r0(mk)} kcal</span><button class="add" data-add="${m}" aria-label="${label} toevoegen">+</button></div>${es.length?`<ul class="items">${es.map(e=>`<li><button data-ed="${m}|${esc(e.id)}"><span class="n">${esc(e.f.n)}</span><span class="kc">${r0(kOf(e))} kcal</span><span class="q">${esc(qt(e.f,e.g))}</span><span class="mm">K ${r1(e.f.c*e.g/100)} · E ${r1(e.f.p*e.g/100)} · V ${r1(e.f.f*e.g/100)}</span></button></li>`).join('')}</ul>`:plannedOf(m)?'':`<p class="empty">Nog niets ingevuld.</p>`}${plannedRow(m)}</div>`}).join('');
  {const p=P(),gl=p.gl,ml=wml(day),n=Math.min(24,Math.max(1,Math.ceil(p.wg/gl))),full=Math.floor(ml/gl+1e-9),len=full>=n?Math.min(30,full+1):n;
   $('glasses').innerHTML=Array.from({length:len},(_,i)=>`<div class="gw"><button data-gl="${i}" class="${i<full?'on':''}" aria-label="Glas ${i+1}, ${gl} ml">${i+1}</button><small>${gl} ml</small></div>`).join('');
   $('wl').textContent=`${ml} / ${p.wg} ml`;
@@ -561,6 +563,18 @@ let meal='ontbijt',tab='alles',editing=null,query='',ctx='log',rd=null,rret='man
 for(const f of BASE)f._q=norm(f.n);
 const unit=f=>/ml/i.test(f.q||'')?'ml':'g';
 const prepNevo=a=>a.map(x=>Object.assign(x,{src:'NEVO',_q:norm([x.n,x.y,x.e].filter(Boolean).join(' '))}));
+/* ---- gerechten van Project Gezond: alleen naam, macro's en een link; per portie = 100 "eenheden" ---- */
+let pg=[];
+const isP=f=>/^per portie/.test((f&&f.q)||''),pw=f=>f.u?f.u[0]:'portie';
+const qt=(f,g)=>isP(f)?`${(Math.round(g)/100).toLocaleString('nl-NL')}× ${pw(f)}`:`${r0(g)} ${unit(f)}`;
+const prepPg=a=>a.map(([n,s,k,p,c,v,z,b,N,w])=>{const m=b==='g'||b==='ml';return{id:'pg:'+s,n,k,p,c,f:v,v:z,s:0,src:'Project Gezond',q:m?'per 100'+b:'per portie',u:m?(N!==100?['portie',N]:null):[b,100],w,_q:norm(n)}});
+const pgUrl=f=>'https://www.projectgezond.nl/recepten/'+encodeURIComponent(String(f.id).slice(3));
+const heel=c=>c==='ingredient'||c==='pantry'||c==='shop';
+// "truffelpasta" vindt ook "pasta met truffel"
+const los=(s,w)=>{for(let i=4;i<=w.length-4;i++)if(s.includes(w.slice(0,i))&&s.includes(w.slice(i)))return true;return false};
+function searchPg(q){const toks=norm(q).split(/\s+/).filter(Boolean),pool=heel(ctx)?pg.filter(f=>!isP(f)):pg;if(!toks.length)return pool;
+ const out=[];for(const f of pool){const s=f._q;let x=0;if(!toks.every(w=>s.includes(w)||(x=3,los(s,w))))continue;if(!x)x=s.startsWith(toks[0])?0:s.split(/[\s,-]+/).some(w=>w.startsWith(toks[0]))?1:2;out.push([x*1000+s.length,f])}
+ return out.sort((a,b)=>a[0]-b[0]).map(x=>x[1])}
 const NUT=['k','p','f','c','s','v','fs','na'];
 const sumG=r=>r.items.reduce((a,i)=>a+(+i.g||0),0);
 // Micronutriënten: [sleutel, naam, eenheid, ADH vrouw, ADH man, veilige bovengrens (0 = geen)]. Volwassenen, Gezondheidsraad/EFSA, afgerond.
@@ -580,8 +594,8 @@ const keepOff=f=>{if(!f||f.src!=='Open Food Facts')return;const s=snapOf(f);dele
 const saveCustom=()=>sset('custom',custom.map(({_q,...x})=>x));
 const saveRecipes=()=>sset('recipes',recipes);
 function snapOf(f){const s={n:f.n,k:f.k,p:f.p,f:f.f,c:f.c,s:f.s||0,v:f.v||0,src:f.src,u:f.u||null,id:f.id,q:f.q||'',g:f.g||''};if(f.fs!=null)s.fs=f.fs;if(f.na!=null)s.na=f.na;if(hasMi(f))s.mi=Object.assign({},f.mi);if(f.bc)s.bc=f.bc;return s}
-function search(q){const toks=norm(q).split(/\s+/).filter(Boolean);let pool=tab==='recent'?recent:tab==='eigen'?mine():tab==='nevo'?nevo:tab==='super'?offs:tab==='fav'?favs.map(s=>allFoods().find(x=>x.id===s.id)||s):allFoods();
- if(ctx==='ingredient'&&rd)pool=pool.filter(f=>f.id!==rd.id);
+function search(q){if(tab==='pg')return searchPg(q).slice(0,80);const toks=norm(q).split(/\s+/).filter(Boolean);let pool=tab==='recent'?recent:tab==='eigen'?mine():tab==='nevo'?nevo:tab==='super'?offs:tab==='fav'?favs.map(s=>allFoods().find(x=>x.id===s.id)||s):allFoods();
+ if(ctx==='ingredient'&&rd)pool=pool.filter(f=>f.id!==rd.id);if(heel(ctx))pool=pool.filter(f=>!isP(f));
  if(!toks.length)return(tab==='alles'&&ctx==='log'&&recent.length?recent:pool).slice(0,60);
  const qd=/^\d{8,14}$/.test(query.trim())?query.trim():'';
  const out=[];for(const f of pool){const s=f._q||(f._q=norm(f.n));if(qd&&f.bc===qd){out.push([-1,f]);continue}if(toks.every(t=>s.includes(t))){let sc=s.startsWith(toks[0])?0:s.split(/[\s,]+/).some(w=>w.startsWith(toks[0]))?1:2;out.push([sc*1000+s.length,f])}}
@@ -591,17 +605,19 @@ function closeOv(){stopScan();$('ov').classList.remove('open');editing=null;view
 $('close').onclick=closeOv;$('ov').onclick=e=>{if(e.target===$('ov'))closeOv()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeOv()});
 function showSearch(){view='search';$('back').hidden=!['ingredient','pantry','shop','plan'].includes(ctx);openOv(ctx==='ingredient'?'Ingrediënt kiezen':ctx==='pantry'?'Aan voorraad toevoegen':ctx==='shop'?'Op de boodschappenlijst':ctx==='plan'?'Toevoegen aan je plan':MEALS.find(m=>m[0]===meal)[1]+' toevoegen');
- $('dbody').innerHTML=`<input type="search" id="q" placeholder="Zoek een product, bijv. 'kaas' of 'appel'" style="width:100%" autocomplete="off" value="${esc(query)}"><div class="tabs">${[['alles','Alles'],['fav','★ Favorieten'],['recent','Recent'],['nevo','NEVO'],['super','Supermarkt'],['eigen','Mijn producten']].map(([k,n])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${n}</button>`).join('')}${ctx==='log'?'<button data-new="1">+ Eigen product</button><button data-newr="1">+ Recept</button>':''}</div><button class="btn scanb" data-scan="1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M17 8v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Scan streepjescode</button><ul class="res" id="res"></ul>`;
+ $('dbody').innerHTML=`<input type="search" id="q" placeholder="Zoek een product of gerecht" style="width:100%" autocomplete="off" value="${esc(query)}"><div class="tabs">${[['alles','Alles'],['fav','★ Favorieten'],['recent','Recent'],['pg','Gerechten'],['nevo','NEVO'],['super','Supermarkt'],['eigen','Mijn producten']].map(([k,n])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${n}</button>`).join('')}${ctx==='log'?'<button data-new="1">+ Eigen product</button><button data-newr="1">+ Recept</button>':''}</div><button class="btn scanb" data-scan="1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M17 8v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Scan streepjescode</button><ul class="res" id="res"></ul>`;
  const q=$('q');q.oninput=()=>{query=q.value;list()};list();setTimeout(()=>q.focus(),30)}
-const item=(f,i)=>`<li><button data-pick="${i}"><span><b>${isFav(f)?'<span class="star" aria-label="favoriet">★</span> ':''}${esc(f.n)}</b><span class="src">${esc(f.src)}</span></span><span>${r0(f.k)} kcal</span><span class="note" style="margin:0">per 100 ${unit(f)}${f.src==='recept'?` · 1 portie = ${r0(f.u[1])} g, ${r0(f.k*f.u[1]/100)} kcal`:''}${f.g&&f.src!=='recept'?' · '+esc(f.g):''}${f.y?' · ook: '+esc(f.y):''}</span></button></li>`;
+const item=(f,i)=>`<li><button data-pick="${i}"><span><b>${isFav(f)?'<span class="star" aria-label="favoriet">★</span> ':''}${esc(f.n)}</b><span class="src">${esc(f.src)}</span></span><span>${r0(f.k)} kcal</span><span class="note" style="margin:0">${isP(f)?`per ${esc(pw(f))} · K ${r0(f.c)} · E ${r0(f.p)} · V ${r0(f.f)}`:`per 100 ${unit(f)}`}${f.src==='recept'?` · 1 portie = ${r0(f.u[1])} g, ${r0(f.k*f.u[1]/100)} kcal`:''}${f.g&&f.src!=='recept'?' · '+esc(f.g):''}${f.y?' · ook: '+esc(f.y):''}</span></button></li>`;
 const EMPTYP=()=>tab==='fav'&&!query.trim()?`<p class="empty">Nog geen favorieten. Open een product en tik op de ster ☆ naast de naam om het hier te bewaren.</p>`:`<p class="empty">Niets gevonden${tab==='eigen'?': je hebt nog geen eigen producten of recepten met deze naam':''}. Probeer een ander woord of maak een eigen product.</p>`;
 const offQ=new Map();let offT=0;
 function list(){const q=query.trim(),key=norm(q),online=(tab==='alles'||tab==='super')&&q.length>=3&&!/^\d+$/.test(q),loc=search(query).slice(0,online?40:80);
- const got=online?offQ.get(key):null,ids=new Set(loc.map(f=>f.id)),extra=got&&got.hits?got.hits.filter(f=>!ids.has(f.id)):[],r=[...loc,...extra];
- let h=loc.map(item).join('');
- if(online)h+='<li class="sep">Supermarktproducten <span class="src">Open Food Facts</span></li>'+(!got?'<li class="note sepn">Zoeken in Open Food Facts…</li>':got.err?'<li class="note sepn">Zoeken in Open Food Facts lukte niet. Controleer je internetverbinding.</li>':extra.length?extra.map((f,j)=>item(f,loc.length+j)).join(''):'<li class="note sepn">Geen (extra) supermarktproducten gevonden.</li>');
+ const got=online?offQ.get(key):null,ids=new Set(loc.map(f=>f.id)),extra=got&&got.hits?got.hits.filter(f=>!ids.has(f.id)):[],ger=tab==='alles'&&q.length>=3&&!/^\d+$/.test(q)?searchPg(q):[],pgl=loc.length>5?[]:ger.slice(0,15),r=[...loc,...pgl,...extra];
+ const meer=ger.length>pgl.length?`<li><button class="pgb" data-tab="pg"><b>${ger.length} gerecht${ger.length===1?'':'en'} met “${esc(q)}”</b><span aria-hidden="true">›</span></button></li>`:'';
+ let h=(pgl.length?'':meer)+loc.map(item).join('');
+ if(pgl.length)h+='<li class="sep">Gerechten <span class="src">Project Gezond</span></li>'+pgl.map((f,j)=>item(f,loc.length+j)).join('')+meer;
+ if(online)h+='<li class="sep">Supermarktproducten <span class="src">Open Food Facts</span></li>'+(!got?'<li class="note sepn">Zoeken in Open Food Facts…</li>':got.err?'<li class="note sepn">Zoeken in Open Food Facts lukte niet. Controleer je internetverbinding.</li>':extra.length?extra.map((f,j)=>item(f,loc.length+pgl.length+j)).join(''):'<li class="note sepn">Geen (extra) supermarktproducten gevonden.</li>');
  else if(tab==='super'&&!q)h=r.length?'<li class="note sepn">Typ minstens 3 letters om alle Nederlandse supermarktproducten uit Open Food Facts te doorzoeken. Hieronder je eerder gebruikte supermarktproducten.</li>'+h:'<p class="empty">Typ minstens 3 letters om Nederlandse supermarktproducten te zoeken in Open Food Facts.</p>';
- else if(!r.length)h=EMPTYP();
+ else if(!r.length)h=tab==='pg'&&!pg.length?'<p class="empty">De gerechten zijn nog niet geladen. Probeer het zo nog eens.</p>':EMPTYP();
  $('res').innerHTML=h;$('res')._r=r;
  if(got&&got.err)offQ.delete(key);
  if(online&&!got){clearTimeout(offT);offT=setTimeout(()=>offSearch(q),600)}}
@@ -614,15 +630,15 @@ async function offSearch(q){const key=norm(q);if(offQ.has(key)||norm(query.trim(
  catch(e){offQ.set(key,{err:1});if(onWeb&&!navigator.onLine)showOffline()}
  if(view==='search'&&norm(query.trim())===key)list()}
 function showAmount(f,g){view='amount';$('back').hidden=!!editing;openOv(editing?'Hoeveelheid aanpassen':'Hoeveelheid');
- const u=f.u||null,un=unit(f);g=g||(u?u[1]:100);
+ const u=f.u||null,un=unit(f),P1=isP(f),pgf=f.src==='Project Gezond',pgw=pgf&&((pg.find(x=>x.id===f.id)||f).w);g=g||(u?u[1]:100);const dv=P1?100:1;
  $('dbody').innerHTML=`<div class="fhead"><b style="font-size:20px">${esc(f.n)}</b><button type="button" class="favb${isFav(f)?' on':''}" id="favB" aria-pressed="${isFav(f)}" aria-label="${isFav(f)?'Verwijderen uit favorieten':'Toevoegen aan favorieten'}">${isFav(f)?'★':'☆'}</button></div> <span class="src">${esc(f.src)}</span>
- <div class="units"><button data-g="100">100 ${un}</button>${u?`<button data-g="${u[1]}">1 ${esc(u[0])} (${r0(u[1])} ${un})</button><button data-g="${u[1]*2}">2 ${esc(u[0])}</button>`:''}<button data-g="50">50 ${un}</button><button data-g="${un==='ml'?250:200}">${un==='ml'?250:200} ${un}</button></div>
- <div class="row"><label for="gr">${un==='ml'?'Milliliter':'Gram'}</label><input type="number" id="gr" min="1" max="5000" value="${r0(g)}" inputmode="decimal"><button class="btn" id="ok">${editing?'Opslaan':ctx==='ingredient'?'Aan recept toevoegen':ctx==='pantry'?'In voorraad zetten':ctx==='shop'?'Op de lijst':ctx==='plan'?'In plan zetten':'Toevoegen'}</button>${editing?'<button class="btn alt" id="del">Verwijderen</button>':''}</div>
- <div class="label" id="lab"></div><p class="note">${f.src==='NEVO'?`Gebaseerd op gegevens uit NEVO-online versie 2025/9.0, RIVM, Bilthoven.${f.g?' Groep: '+esc(f.g)+'.':''}`:f.src==='richtwaarde'?'Afgeronde richtwaarde, geen NEVO-gegeven.':f.src==='recept'?'Eigen recept, berekend uit de ingrediënten.':f.src==='Open Food Facts'?`Uit Open Food Facts (streepjescode ${esc(f.bc)}), ingevoerd door vrijwilligers: geen NEVO-gegeven. Controleer de waarden met het etiket. <button type="button" class="linkb" id="offEdit">Aanpassen en opslaan als eigen product</button>`:'Eigen product, geen NEVO-gegeven.'}</p>`;
- const gr=$('gr');const lab=()=>{const x=(+gr.value||0)/100;$('lab').innerHTML=`<h4>Voedingswaarde</h4><div><span>Per ${r0(+gr.value||0)} ${un}</span><b>${r0(f.k*x)} kcal</b></div><div><span>Vet</span><span>${r1(f.f*x)} g</span></div>${f.fs!=null?`<div class="sub"><span>waarvan verzadigd</span><span>${r1(f.fs*x)} g</span></div>`:''}<div><span>Koolhydraten</span><span>${r1(f.c*x)} g</span></div><div class="sub"><span>waarvan suikers</span><span>${r1((f.s||0)*x)} g</span></div><div><span>Vezels</span><span>${r1((f.v||0)*x)} g</span></div><div><span>Eiwit</span><span>${r1(f.p*x)} g</span></div>${f.na!=null?`<div><span>Zout</span><span>${r1(f.na*2.5/1000*x)} g</span></div>`:''}${hasMi(f)?`<h5>Micronutriënten</h5>${MIC.filter(m=>f.mi[m[0]]>0).map(m=>`<div><span>${m[1]}</span><span>${fmt(f.mi[m[0]]*x,m[2])}</span></div>`).join('')}`:''}`};
+ <div class="units">${P1?[.5,1,1.5,2].map(x=>`<button data-g="${x}">${x.toLocaleString('nl-NL')}× ${esc(pw(f))}</button>`).join(''):`<button data-g="100">100 ${un}</button>${u?`<button data-g="${u[1]}">1 ${esc(u[0])} (${r0(u[1])} ${un})</button><button data-g="${u[1]*2}">2 ${esc(u[0])}</button>`:''}<button data-g="50">50 ${un}</button><button data-g="${un==='ml'?250:200}">${un==='ml'?250:200} ${un}</button>`}</div>
+ <div class="row"><label for="gr">${P1?'Aantal':un==='ml'?'Milliliter':'Gram'}</label><input type="number" id="gr" step="any" min="0" max="5000" value="${P1?Math.round(g)/100:r0(g)}" inputmode="decimal"><button class="btn" id="ok">${editing?'Opslaan':ctx==='ingredient'?'Aan recept toevoegen':ctx==='pantry'?'In voorraad zetten':ctx==='shop'?'Op de lijst':ctx==='plan'?'In plan zetten':'Toevoegen'}</button>${editing?'<button class="btn alt" id="del">Verwijderen</button>':''}</div>
+ <div class="label" id="lab"></div><p class="note">${f.src==='NEVO'?`Gebaseerd op gegevens uit NEVO-online versie 2025/9.0, RIVM, Bilthoven.${f.g?' Groep: '+esc(f.g)+'.':''}`:f.src==='richtwaarde'?'Afgeronde richtwaarde, geen NEVO-gegeven.':f.src==='recept'?'Eigen recept, berekend uit de ingrediënten.':f.src==='Open Food Facts'?`Uit Open Food Facts (streepjescode ${esc(f.bc)}), ingevoerd door vrijwilligers: geen NEVO-gegeven. Controleer de waarden met het etiket. <button type="button" class="linkb" id="offEdit">Aanpassen en opslaan als eigen product</button>`:pgf?`Waarden van Project Gezond, afgerond${P1?' en per '+esc(pw(f)):''}; geen NEVO-gegeven. Suikers, zout, vitamines en mineralen geven zij niet op.${pgw?' <b>Let op: bij dit gerecht passen de kcal en de macro\'s bij de bron niet goed bij elkaar.</b>':''} <a href="${esc(pgUrl(f))}" target="_blank" rel="noopener">Bekijk het recept bij Project Gezond</a>`:'Eigen product, geen NEVO-gegeven.'}</p>`;
+ const gr=$('gr');const lab=()=>{const x=(+gr.value||0)*dv/100;$('lab').innerHTML=`<h4>Voedingswaarde</h4><div><span>${P1?esc(qt(f,x*100)):`Per ${r0(+gr.value||0)} ${un}`}</span><b>${r0(f.k*x)} kcal</b></div><div><span>Vet</span><span>${r1(f.f*x)} g</span></div>${f.fs!=null?`<div class="sub"><span>waarvan verzadigd</span><span>${r1(f.fs*x)} g</span></div>`:''}<div><span>Koolhydraten</span><span>${r1(f.c*x)} g</span></div>${pgf?'':`<div class="sub"><span>waarvan suikers</span><span>${r1((f.s||0)*x)} g</span></div>`}<div><span>Vezels</span><span>${r1((f.v||0)*x)} g</span></div><div><span>Eiwit</span><span>${r1(f.p*x)} g</span></div>${f.na!=null?`<div><span>Zout</span><span>${r1(f.na*2.5/1000*x)} g</span></div>`:''}${hasMi(f)?`<h5>Micronutriënten</h5>${MIC.filter(m=>f.mi[m[0]]>0).map(m=>`<div><span>${m[1]}</span><span>${fmt(f.mi[m[0]]*x,m[2])}</span></div>`).join('')}`:''}`};
  gr.oninput=lab;lab();
  $('dbody').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{gr.value=b.dataset.g;lab()});
- $('ok').onclick=()=>{const gv=+gr.value;if(!(gv>0))return gr.focus();const snap=snapOf(f);keepOff(f);
+ $('ok').onclick=()=>{const gv=(P1?Math.round(+gr.value*100):+gr.value);if(!(gv>0))return gr.focus();const snap=snapOf(f);keepOff(f);
   if(ctx==='ingredient'&&!editing){rd.items.push({f:snap,g:gv});showRecipe();return}
   if(ctx==='pantry'&&!editing){addPantry(snap,gv);toast(`${f.n} (${r0(gv)} ${unit(f)}) in je voorraad`);showPantry();return}
   if(ctx==='plan'&&!editing&&pslot){addToSlot(snap,gv);showSlot(pslot.k,pslot.m);return}
@@ -903,13 +919,13 @@ function showShop(){view='shop';ctx='shop';$('back').hidden=true;openOv('Boodsch
  const open=shop.filter(s=>!s.done),got=shop.filter(s=>s.done);
  $('dbody').innerHTML=`<div class="row">${plan?'<button class="btn" id="shGen">Maak lijst uit weekplan</button>':''}<button class="btn alt" id="shAdd">+ Product</button></div>
  <p class="note">${plan?'De lijst bevat alles voor de rest van je weekplan, min wat je al in je voorraad hebt. ':''}Vink af wat je hebt gekocht: het gaat dan meteen naar je voorraad.</p>
- ${shop.length?`<ul class="plist">${[...open,...got].map(s=>`<li class="${s.done?'got':''}"><input type="checkbox" data-sc="${s.id}" ${s.done?'checked':''} aria-label="${esc(s.f.n)} gekocht"><span class="pn">${esc(s.f.n)}<small>${s.gen?'uit weekplan':'zelf toegevoegd'}</small></span><span style="white-space:nowrap">${r0(s.g)} ${unit(s.f)}</span><button class="x" data-sdel="${s.id}" aria-label="${esc(s.f.n)} van de lijst halen">×</button></li>`).join('')}</ul>
+ ${shop.length?`<ul class="plist">${[...open,...got].map(s=>`<li class="${s.done?'got':''}"><input type="checkbox" data-sc="${s.id}" ${s.done?'checked':''} aria-label="${esc(s.f.n)} gekocht"><span class="pn">${esc(s.f.n)}<small>${s.gen?'uit weekplan':'zelf toegevoegd'}${isP(s.f)?` · <a href="${esc(pgUrl(s.f))}" target="_blank" rel="noopener">ingrediënten bekijken</a>`:''}</small></span><span style="white-space:nowrap">${esc(qt(s.f,s.g))}</span><button class="x" data-sdel="${s.id}" aria-label="${esc(s.f.n)} van de lijst halen">×</button></li>`).join('')}</ul>
  ${got.length?'<button class="btn alt" id="shClear" style="margin-top:10px">Afgevinkte weghalen</button>':''}`:'<p class="empty">Je lijst is leeg.</p>'}`;
  if($('shGen'))$('shGen').onclick=()=>{const n=genShop();toast(n?`${n} producten op je lijst gezet`:'Alles voor je weekplan heb je al in huis');showShop()};
  $('shAdd').onclick=()=>{ctx='shop';query='';tab='alles';showSearch()};
  if($('shClear'))$('shClear').onclick=()=>{shop=shop.filter(s=>!s.done);saveShop();render();showShop()};
  $('dbody').querySelectorAll('[data-sc]').forEach(c=>c.onchange=()=>{const s=shop.find(x=>x.id===c.dataset.sc);if(!s)return;s.done=c.checked;
-  if(c.checked){addPantry(s.f,s.g);toast(`${s.f.n} staat nu in je voorraad`)}else{const p=inPantry(s.f);if(p){p.g=r0(p.g-s.g);if(p.g<=0)pantry=pantry.filter(q=>q!==p);savePantry()}}
+  if(isP(s.f)){}else if(c.checked){addPantry(s.f,s.g);toast(`${s.f.n} staat nu in je voorraad`)}else{const p=inPantry(s.f);if(p){p.g=r0(p.g-s.g);if(p.g<=0)pantry=pantry.filter(q=>q!==p);savePantry()}}
   saveShop();render();showShop()});
  $('dbody').querySelectorAll('[data-sdel]').forEach(b=>b.onclick=()=>{shop=shop.filter(x=>x.id!==b.dataset.sdel);saveShop();render();showShop()})}
 $('openPantry').onclick=showPantry;$('openShop').onclick=showShop;
@@ -923,7 +939,7 @@ const DEF={ontbijt:[['Havermout',50,'Melk halfvol',200,'Banaan',120],['Volkorenb
  lunch:[['Volkorenbrood',105,'Kipfilet beleg',30,'Tomaat',100],['Volkorenbrood',105,'Kaas Goudse 48+',20,'Komkommer',50],['Erwtensoep',300,'Volkorenbrood',35],['Volkorenbrood',70,'Hummus',30,'Paprika rood',100],['Volkorenbrood',70,'Ei gekookt',55,'Tomaat',100]],
  diner:[['Kipfilet bereid',120,'Rijst wit gekookt',200,'Broccoli gekookt',200],['Zalm bereid',125,'Aardappelen gekookt',210,'Sperziebonen gekookt',200],['Rundergehakt bereid',100,'Pasta volkoren gekookt',200,'Paprika rood',150],['Tofu',150,'Rijst wit gekookt',200,'Broccoli gekookt',200],['Linzen gekookt',200,'Rijst wit gekookt',150,'Spinazie gekookt',200],['Stamppot boerenkool',400,'Rookworst',75]],
  tussendoor:[['Appel',135],['Banaan',120],['Yoghurt halfvol',150],['Amandelen',25],['Kwark mager',150,'Aardbeien',100],['Mandarijn',140]]};
-const qtyTxt=i=>i.f.src==='recept'&&i.f.u&&i.f.u[1]>0?`${(Math.round(i.g/i.f.u[1]*2)/2).toLocaleString('nl-NL')} portie (${r0(i.g)} g)`:`${r0(i.g)} ${unit(i.f)}`;
+const qtyTxt=i=>i.f.src==='recept'&&i.f.u&&i.f.u[1]>0?`${(Math.round(i.g/i.f.u[1]*2)/2).toLocaleString('nl-NL')} portie (${r0(i.g)} g)`:qt(i.f,i.g);
 const tKcal=items=>items.reduce((a,i)=>a+(i.f.k||0)*i.g/100,0);
 function macOf(items){const t={k:0,c:0,p:0,f:0};for(const i of items)for(const x of['k','c','p','f'])t[x]+=(i.f[x]||0)*i.g/100;return t}
 // wat je echt at in de laatste 4 weken, per maaltijdmoment
@@ -934,7 +950,7 @@ function candidates(pr){const H=habits(),C={};
   for(const o of Object.values(H[m]||{}))L.push({items:o.items,src:'gewoonte',base:1+Math.min(3,o.n)});
   if(m==='diner'||m==='lunch')for(const r of recipes){if(!r.items.length)continue;const f=recipeFood(r);L.push({items:[{f,g:f.u[1]}],src:'recept',base:m==='diner'?3:1.5,name:f.n})}
   for(const s of favs){const f=allFoods().find(x=>x.id===s.id)||s;
-   if(f.src==='recept'){if(m==='diner'||m==='lunch')L.push({items:[{f,g:f.u?f.u[1]:250}],src:'recept',base:2,name:f.n})}
+   if(f.src==='recept'||isP(f)){if(m==='diner'||m==='lunch')L.push({items:[{f,g:f.u?f.u[1]:250}],src:isP(f)?'favoriet':'recept',base:2,name:f.n})}
    else if(m==='tussendoor')L.push({items:[{f,g:f.u?f.u[1]:100}],src:'favoriet',base:2})}
   if(!pr.own||!L.length)for(const t of DEF[m]){const items=[];for(let i=0;i<t.length;i+=2){const f=BASE.find(b=>b.n===t[i]);if(f)items.push({f,g:t[i+1]})}if(items.length)L.push({items,src:'basis',base:0})}
   const av=(pr.avoid||'').split(',').map(s=>norm(s.trim())).filter(Boolean);
@@ -947,7 +963,7 @@ function score(c,pr,used){let s=c.base;if(c.items.some(i=>isFav(i.f)))s+=3;
  const t=macOf(c.items),k=t.k||1,tg=splitOf(pr),dev=Math.abs(t.c*4/k*100-tg[0])+Math.abs(t.p*4/k*100-tg[1])+Math.abs(t.f*9/k*100-tg[2]);s+=Math.max(0,3-dev/30);
  return s-(used[c.key]||0)*3+Math.random()*1.2}
 function scaleTo(c,kcal){const x=Math.max(.5,Math.min(2,kcal/(tKcal(c.items)||1)));
- return c.items.map(i=>{let g=i.g*x;const u=i.f.u;if(i.f.src==='recept'&&u&&u[1]>0)g=Math.max(.5,Math.round(g/u[1]*2)/2)*u[1];else g=g>=50?Math.round(g/10)*10:Math.max(5,Math.round(g/5)*5);return{f:snapOf(i.f),g:r1(g)}})}
+ return c.items.map(i=>{let g=i.g*x;const u=i.f.u;if((i.f.src==='recept'||isP(i.f))&&u&&u[1]>0)g=Math.max(.5,Math.round(g/u[1]*2)/2)*u[1];else g=g>=50?Math.round(g/10)*10:Math.max(5,Math.round(g/5)*5);return{f:snapOf(i.f),g:r1(g)}})}
 function pick(L,pr,used,dayKeys,kcal){const ok=L.filter(c=>!dayKeys.has(c.key)&&(used[c.key]||0)<pr.rep);const pool=ok.length?ok:L.filter(c=>!dayKeys.has(c.key));if(!pool.length)return null;
  const c=pool.map(c=>[score(c,pr,used),c]).sort((a,b)=>b[0]-a[0])[0][1];used[c.key]=(used[c.key]||0)+1;dayKeys.add(c.key);
  return{id:uidGen(),name:c.name,src:c.src,key:c.key,items:scaleTo(c,kcal),done:false}}
@@ -961,10 +977,10 @@ function addToSlot(f,g){const{k,m}=pslot;if(!plan.days[k])plan.days[k]={};let s=
 function showSlot(k,m){pslot={k,m};ctx='plan';view='slot';$('back').hidden=true;const lab=MEALS.find(x=>x[0]===m)[1];openOv(lab+' · '+pdate(k).toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'short'}));
  const s=slotObj(k,m),items=s?s.items:[],goal=slotKcal(plan.prefs,m,k),t=macOf(items);
  $('dbody').innerHTML=`<p class="note" style="margin-top:0">Richtlijn voor dit moment: ongeveer ${r0(goal)} kcal. Nu: <b>${r0(t.k)} kcal</b> · K ${r0(t.c)} · E ${r0(t.p)} · V ${r0(t.f)} g</p>
- ${items.length?`<ul class="plist">${items.map((i,j)=>`<li class="nochk"><span class="pn">${esc(i.f.n)}<small>${r0(i.f.k*i.g/100)} kcal</small></span><span class="row" style="flex-wrap:nowrap"><input type="number" min="0" step="5" inputmode="decimal" value="${r0(i.g)}" data-sg="${j}" aria-label="Hoeveelheid ${esc(i.f.n)}">${unit(i.f)}</span><button class="x" data-sxd="${j}" aria-label="${esc(i.f.n)} weghalen">×</button></li>`).join('')}</ul>`:'<p class="empty">Nog niets gekozen voor dit moment.</p>'}
+ ${items.length?`<ul class="plist">${items.map((i,j)=>`<li class="nochk"><span class="pn">${esc(i.f.n)}<small>${r0(i.f.k*i.g/100)} kcal</small></span><span class="row" style="flex-wrap:nowrap"><input type="number" min="0" step="${isP(i.f)?.5:5}" inputmode="decimal" value="${isP(i.f)?Math.round(i.g)/100:r0(i.g)}" data-sg="${j}" aria-label="Hoeveelheid ${esc(i.f.n)}">${isP(i.f)?'×':unit(i.f)}</span><button class="x" data-sxd="${j}" aria-label="${esc(i.f.n)} weghalen">×</button></li>`).join('')}</ul>`:'<p class="empty">Nog niets gekozen voor dit moment.</p>'}
  <div class="row" style="margin-top:12px"><button class="btn" id="slAdd">+ Product of recept</button><button class="btn alt" id="slScan">Scan</button><button class="btn alt" id="slDone">Klaar</button></div>`;
  $('slAdd').onclick=()=>{query='';tab='alles';showSearch()};$('slScan').onclick=()=>showScan();$('slDone').onclick=closeOv;
- $('dbody').querySelectorAll('[data-sg]').forEach(i=>i.onchange=()=>{const s=slotObj(k,m);if(!s)return;const v=+i.value;if(v>0)s.items[+i.dataset.sg].g=r1(v);else s.items.splice(+i.dataset.sg,1);syncSlot(k,m);showSlot(k,m)});
+ $('dbody').querySelectorAll('[data-sg]').forEach(i=>i.onchange=()=>{const s=slotObj(k,m);if(!s)return;const v=+i.value;const it=s.items[+i.dataset.sg];if(v>0)it.g=r1(isP(it.f)?v*100:v);else s.items.splice(+i.dataset.sg,1);syncSlot(k,m);showSlot(k,m)});
  $('dbody').querySelectorAll('[data-sxd]').forEach(b=>b.onclick=()=>{const s=slotObj(k,m);if(!s)return;s.items.splice(+b.dataset.sxd,1);syncSlot(k,m);showSlot(k,m)})}
 // review: dagdoel, macro's en micro's per dag
 function reviewDay(k,d){const all=Object.values(d),items=all.filter(Boolean).flatMap(s=>s.items);if(!items.length)return null;const TD=targetsFor(pdate(k)),t=macOf(items),out=[];
@@ -1273,7 +1289,7 @@ $('woSeg').onclick=e=>{const b=e.target.closest('[data-wt]');if(b){wTab=b.datase
 tickW();
 
 /* ---- uitleg en wat is er nieuw ---- */
-const APPV=13;
+const APPV=16;
 function showHelp(){view='help';$('back').hidden=true;openOv('Zo werkt de weekplanner');
  $('dbody').innerHTML=`<ol class="steps">
  <li><div><b>Automatisch of zelf</b><p>Kies bij Weekplan maken of de app een week voorstelt, of dat je alles zelf invult. Met Bewerken pas je elke maaltijd aan. De review controleert elke dag op je dagdoel, macro's en micro's. Met Plan verwijderen haal je een plan helemaal weg.</p></div></li>
@@ -1289,10 +1305,9 @@ function showHelp(){view='help';$('back').hidden=true;openOv('Zo werkt de weekpl
 // "wat is er nieuw": bij elke update APPV ophogen en de stappen vervangen
 function showNews(){view='news';$('back').hidden=true;openOv('Nieuw in versie '+APPV);
  $('dbody').innerHTML=`<ol class="steps">
- <li><div><b>Workout in het blauw</b><p>Het tabblad Workout heeft nu een eigen kleur: blauw. Zo zie je meteen dat je in je trainingen zit.</p></div></li>
- <li><div><b>Reps met een komma</b><p>Je kunt nu ook halve reps invullen, bijvoorbeeld 6,5. Dat werkt ook bij het gewicht en bij je eigen oefeningen.</p></div></li>
- <li><div><b>Workout zonder plan</b><p>Met + Workout zonder plan maak je een losse workout die je bewaart. Je vindt hem onder Losse workouts, met Start en Bewerken.</p></div></li>
- <li><div><b>Nettere lijst in je plan</b><p>Knoppen en teksten in een plan lopen niet meer door elkaar.</p></div></li>
+ <li><div><b>Bijna 1000 gerechten</b><p>Zoek bijvoorbeeld op lasagne en je ziet meteen de kcal en macro's van het gerecht. Je vindt ze bij Alles en onder de nieuwe knop Gerechten.</p></div></li>
+ <li><div><b>Snel toevoegen</b><p>Tik op een gerecht, kies een halve, hele of meer porties en tik op Toevoegen. Dat werkt ook in je weekplan.</p></div></li>
+ <li><div><b>Recept bekijken</b><p>De waarden komen van Project Gezond. Via de link bij het gerecht open je het recept op hun site. Vitamines en mineralen geven zij niet op, dus die tellen bij deze gerechten niet mee.</p></div></li>
  </ol>
  <div class="row" style="margin-top:12px"><button class="btn" id="nOk">Begrijp ik</button><button class="btn alt" id="nPl">Uitleg weekplanner</button></div>`;
  LS.set('seenV',APPV);$('nOk').onclick=closeOv;$('nPl').onclick=showHelp}
@@ -1384,13 +1399,14 @@ if(standalone){
 
 /* ---- start ---- */
 render();loadDay();setTimeout(()=>moveStart()||maybeHelp(),700);
-(async()=>{const pg=$('prog'),bar=pg.firstElementChild;
+(async()=>{try{const r=await fetch('gerechten.json');if(r.ok){pg=prepPg(await r.json());if(view==='search')list()}}catch(e){pg=[]}})();
+(async()=>{const pb=$('prog'),bar=pb.firstElementChild;
  try{const own=await idbGet('nevo').catch(()=>null);if(Array.isArray(own)&&own.length&&own[0].y!==undefined){nevo=prepNevo(own);nevoSrc='eigen import';render();return}}catch(e){}
- try{pg.style.display='block';$('nevoState').textContent='NEVO-gegevens laden…';const res=await fetch('nevo.json');if(!res.ok)throw new Error(res.status);
+ try{pb.style.display='block';$('nevoState').textContent='NEVO-gegevens laden…';const res=await fetch('nevo.json');if(!res.ok)throw new Error(res.status);
   const rd=res.body.getReader(),parts=[];let got=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;bar.style.width=Math.min(98,got/791358*100)+'%';$('nevoState').textContent=`NEVO-gegevens laden… ${r0(got/1024)} kB`}
   const txt=new TextDecoder().decode(await new Blob(parts).arrayBuffer());nevo=prepNevo(JSON.parse(txt));nevoSrc='ingebouwd'}
  catch(e){nevo=[];nevoSrc='fout'}
- finally{pg.style.display='none';bar.style.width='0';render()}})();
+ finally{pb.style.display='none';bar.style.width='0';render()}})();
 (async()=>{try{if(!window.claude?.use)return;const d=await window.claude.use('db');const u=await window.claude.use('user');if(!d||!u)return;uid=await u.id();if(!uid)return;db=d;
  const[p,r,c,rc,of,wl,fv,pl,pa,sh,xd,xp,xh,xa,xs,xc]=await Promise.all([sget('profile'),sget('recent'),sget('custom'),sget('recipes'),sget('off'),sget('wlog'),sget('fav'),sget('plan'),sget('pantry'),sget('shop'),sget('exdb'),sget('wplans'),sget('whist'),sget('wact'),sget('wsel'),sget('wcfg')]);if(p)prof=p;if(r)recent=r;if(c)custom=c;if(rc)recipes=rc;if(of)offs=of;if(wl)wlog=wl;if(fv)favs=fv;if(pl)plan=pl.days?pl:null;if(pa)pantry=pa;if(sh)shop=sh;if(xd)exdb=xd;if(xp)wplans=xp;if(xh)whist=xh;if(xa)wact=xa.start?xa:null;if(xs)wsel=xs;if(xc)wcfg=Object.assign(wcfg,xc);tickW();dayCache={};await loadDay()}catch(e){db=null}})();
 }
