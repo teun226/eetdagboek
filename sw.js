@@ -1,7 +1,7 @@
 // Service worker: houdt de app en de NEVO-data offline beschikbaar.
 // Verhoog VERSION bij elke nieuwe uitgave. De telefoon downloadt dan de nieuwe bestanden
 // en de app toont "Nieuwe versie beschikbaar"; na een tik op Vernieuwen wordt die gebruikt.
-const VERSION = 'eetdagboek-v16';
+const VERSION = 'eetdagboek-v17';
 const FILES = ['./', './index.html', './nevo.json', './gerechten.json', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './lib/zxing.min.js'];
 
